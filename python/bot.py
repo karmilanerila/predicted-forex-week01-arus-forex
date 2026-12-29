@@ -288,9 +288,6 @@ def main():
         # program is demonstrably runnable. Trading requires both the
         # paper API key and the commit tag, supplied by the launcher.
         log("idle: CT_API_KEY/RACE_COMMIT8 not set, not trading")
-        while not once:
-            time.sleep(60)
-            log("idle: waiting for CT_API_KEY/RACE_COMMIT8")
         return 0
     state = load_state()
     log(f"start commit8={COMMIT8} poll={POLL_SECONDS}s dry_run={dry_run}")
