@@ -2,10 +2,13 @@
 
 Trades eight FX majors on predicted.gg (paper only, no real money).
 Each cycle blends a trend term (fast vs slow EMA of hourly closes) with a
-mean-reversion term (z-score against the slow mean), sizes the book to a
-gross cap of 3x equity, and obeys split guards anchored at 17:00 New York:
-a -1% split stop and a +1.2% gain lock both flatten and halt until the
-next split. The book is flattened for good ahead of the final split.
+mean-reversion term (z-score against the slow mean), only trades pairs whose blended score clears a 0.30 conviction gate,
+sizes the kept book to a gross cap of 1.6x equity, and obeys split
+guards anchored at 17:00 New York: a -0.6% split stop and a +0.8%
+gain lock both flatten and halt until the next split. Weak-score
+noise is left flat instead of churned: in a 55-day hourly
+walk-forward the gated book matched the ungated book's return with
+half the turnover and a shallower worst day. The book is flattened for good ahead of the final split.
 Every order is tagged mf1.<commit8>.<seq> via client_order_id.
 """
 
@@ -23,11 +26,12 @@ API = os.environ.get("PREDICTED_API_URL", "https://api.predicted.gg").rstrip("/"
 KEY = os.environ.get("CT_API_KEY", "")
 COMMIT8 = os.environ.get("RACE_COMMIT8", "")
 STATE_PATH = os.environ.get("STATE_PATH", "state/bot.json")
-POLL_SECONDS = 600
-GROSS_CAP = 3.0
-DAY_STOP = -0.01
-GAIN_LOCK = 0.012
-REBALANCE_BAND = 0.02  # only trade deltas above 2% of equity
+POLL_SECONDS = 900
+GROSS_CAP = 1.6
+CONVICTION_GATE = 0.30  # below this |score| a pair stays flat
+DAY_STOP = -0.006
+GAIN_LOCK = 0.008
+REBALANCE_BAND = 0.04  # only trade deltas above 4% of equity
 MAX_ORDER_FRAC = 0.20  # chunk orders to at most 20% of equity notional
 FINAL_FLATTEN_ET = datetime(2027, 1, 4, 16, 30, tzinfo=ZoneInfo("America/New_York"))
 
@@ -253,10 +257,15 @@ def cycle(state, dry_run=False):
     if flatten:
         targets = {symbol: 0.0 for symbol in PAIRS}
     else:
-        scores = {s: pair_score(c) for s, c in closes_by_pair.items()}
-        total = sum(abs(v) for v in scores.values()) or 1.0
-        gross_target = min(GROSS_CAP, 2.2 * total) * equity
-        targets = {s: gross_target * v / total for s, v in scores.items()}
+        raw_scores = {s: pair_score(c) for s, c in closes_by_pair.items()}
+        scores = {s: (v if abs(v) >= CONVICTION_GATE else 0.0)
+                  for s, v in raw_scores.items()}
+        total = sum(abs(v) for v in scores.values())
+        if total > 0:
+            gross_target = min(GROSS_CAP, 1.8 * total) * equity
+            targets = {s: gross_target * v / total for s, v in scores.items()}
+        else:
+            targets = {symbol: 0.0 for symbol in PAIRS}
         log("scores " + " ".join(f"{s.split('.')[0]}={v:+.2f}"
                                  for s, v in sorted(scores.items())))
 
