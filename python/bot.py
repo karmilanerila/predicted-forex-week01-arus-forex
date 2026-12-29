@@ -153,7 +153,7 @@ def place(st, symbol, side, qty):
     coid = f"mf1.{COMMIT8}.{st['seq']}"
     body = {"client_order_id": coid, "symbol": symbol, "asset_class": "fx",
             "side": side, "type": "market", "time_in_force": "gtc",
-            "qty": f"{qty:.2f}"}
+            "qty": str(int(round(qty)))}
     try:
         code, d = api("POST", "/v1/orders", body)
     except urllib.error.HTTPError as e:
