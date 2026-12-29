@@ -284,7 +284,7 @@ def main():
     once = "--once" in sys.argv
     if not KEY or not COMMIT8:
         # No venue credentials in this environment (e.g. an execution
-        # smoke check): stay alive and idle instead of exiting, so the
+        # smoke check): exit cleanly instead of erroring, so the
         # program is demonstrably runnable. Trading requires both the
         # paper API key and the commit tag, supplied by the launcher.
         log("idle: CT_API_KEY/RACE_COMMIT8 not set, not trading")
