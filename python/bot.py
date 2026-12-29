@@ -14,6 +14,7 @@ import math
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -32,14 +33,14 @@ FINAL_FLATTEN_ET = datetime(2027, 1, 4, 16, 30, tzinfo=ZoneInfo("America/New_Yor
 
 # symbol -> (yahoo ticker, usd-per-base conversion kind)
 PAIRS = {
-    "EUR-USD.MASSIVE_FX": ("EURUSD=X", "price"),
+    "EUR-USD.KRAKEN": ("EURUSD=X", "price"),
     "GBP-USD.MASSIVE_FX": ("GBPUSD=X", "price"),
-    "AUD-USD.MASSIVE_FX": ("AUDUSD=X", "price"),
-    "NZD-USD.MASSIVE_FX": ("NZDUSD=X", "price"),
+    "AUD-USD.KRAKEN": ("AUDUSD=X", "price"),
     "USD-JPY.MASSIVE_FX": ("JPY=X", "one"),
     "USD-CHF.MASSIVE_FX": ("CHF=X", "one"),
     "USD-CAD.MASSIVE_FX": ("CAD=X", "one"),
     "EUR-GBP.MASSIVE_FX": ("EURGBP=X", "eurusd"),
+    "EUR-JPY.MASSIVE_FX": ("EURJPY=X", "eurusd"),
 }
 
 
@@ -63,6 +64,12 @@ def api(method, path, body=None):
         try:
             with urllib.request.urlopen(req, data=data, timeout=30) as resp:
                 return resp.status, json.loads(resp.read().decode() or "{}")
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode(errors="replace")[:200]
+            if exc.code not in (429, 502, 503, 504):
+                raise RuntimeError(f"http{exc.code} {detail}")
+            last_exc = RuntimeError(f"http{exc.code} {detail}")
+            time.sleep(2 * (attempt + 1))
         except Exception as exc:
             last_exc = exc
             time.sleep(2 * (attempt + 1))
@@ -156,7 +163,7 @@ def place_order(state, symbol, side, qty, dry_run):
             f"status={order.get('status')} filled_qty={order.get('filled_qty')}")
         return order
     except Exception as exc:  # keep the loop alive on venue hiccups
-        log(f"ORDER_FAIL {tag} {side} {symbol} qty={qty} err={type(exc).__name__}")
+        log(f"ORDER_FAIL {tag} {side} {symbol} qty={qty} err={exc}")
         return None
 
 
@@ -232,7 +239,7 @@ def cycle(state, dry_run=False):
             log(f"price fail {symbol} err={type(exc).__name__}")
             closes = []
         closes_by_pair[symbol] = closes
-        if symbol == "EUR-USD.MASSIVE_FX" and closes:
+        if symbol == "EUR-USD.KRAKEN" and closes:
             eur_usd = closes[-1]
     for symbol, (ticker, kind) in PAIRS.items():
         closes = closes_by_pair[symbol]
@@ -248,7 +255,7 @@ def cycle(state, dry_run=False):
     else:
         scores = {s: pair_score(c) for s, c in closes_by_pair.items()}
         total = sum(abs(v) for v in scores.values()) or 1.0
-        gross_target = min(GROSS_CAP, 0.55 * total) * equity
+        gross_target = min(GROSS_CAP, 2.2 * total) * equity
         targets = {s: gross_target * v / total for s, v in scores.items()}
         log("scores " + " ".join(f"{s.split('.')[0]}={v:+.2f}"
                                  for s, v in sorted(scores.items())))

@@ -10,13 +10,14 @@ no real money is involved anywhere.
 
 ## How it trades
 
-- Universe: eight majors — EUR-USD, GBP-USD, AUD-USD, NZD-USD, USD-JPY,
-  USD-CHF, USD-CAD and EUR-GBP (`.MASSIVE_FX` symbols).
+- Universe: eight majors — EUR-USD, GBP-USD, AUD-USD, USD-JPY,
+  USD-CHF, USD-CAD, EUR-GBP and EUR-JPY (venue suffixes as listed).
 - Signal per pair: a blend of trend (fast vs slow EMA of hourly closes)
   and mean reversion (z-score against the 48-hour mean), weighted
   45/55 after a backtest showed pure trend had no edge in this universe.
-- Sizing: positions proportional to signal, gross exposure capped at
-  3x equity, single orders chunked to at most 20% of equity notional,
+- Sizing: positions proportional to signal, gross exposure targeted
+  around 2.3x equity and capped at 3x, single orders chunked to at
+  most 20% of equity notional,
   integer quantities, rebalance band of 2% of equity.
 - Split guards anchored at 17:00 New York (the scoring split): a -1%
   split stop and a +1.2% gain lock both flatten the book and halt
