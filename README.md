@@ -1,13 +1,36 @@
 # Arus Forex Week
 
-Live paper-trading forex bot for make.fun `predicted-forex-week-01`
-(predicted.gg, five forex trading days, MPPM gamma=10).
+[![make.fun · predicted-forex-week-01](https://make.fun/badge/predicted-forex-week-01.svg)](https://make.fun/bounty/predicted-forex-week-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-forex-week-01)
+[![rank](https://make.fun/badge/predicted-forex-week-01/karmilanerila/predicted-forex-week01-arus-forex/rank.svg)](https://make.fun/bounty/predicted-forex-week-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=predicted-forex-week-01)
+[![reward](https://make.fun/badge/predicted-forex-week-01/karmilanerila/predicted-forex-week01-arus-forex/reward.svg)](https://make.fun/bounty/predicted-forex-week-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-forex-week-01)
 
-Diversified major pairs (EUR-USD, GBP-USD, AUD-USD, USD-CAD, USD-CHF,
-USD-JPY, EUR-GBP, EUR-JPY), signal blending 1d/3d/5d trend with a small
-mean-reversion term, gross cap ~3x equity, per-pair cap 0.75x, intraday
-drawdown guard (flatten + halt at -1% split P&L) and gain lock (cut to
-25% after +1.2% split P&L) to protect each daily split under gamma=10.
+A diversified FX majors paper-trading bot for the make.fun bounty
+`predicted-forex-week-01`, racing live on predicted.gg. Paper only:
+no real money is involved anywhere.
 
-Run: `CT_API_KEY=... RACE_COMMIT8=<commit8> python3 python/bot.py`
-Paper trading only; no real funds.
+## How it trades
+
+- Universe: eight majors — EUR-USD, GBP-USD, AUD-USD, NZD-USD, USD-JPY,
+  USD-CHF, USD-CAD and EUR-GBP (`.MASSIVE_FX` symbols).
+- Signal per pair: a blend of trend (fast vs slow EMA of hourly closes)
+  and mean reversion (z-score against the 48-hour mean), weighted
+  45/55 after a backtest showed pure trend had no edge in this universe.
+- Sizing: positions proportional to signal, gross exposure capped at
+  3x equity, single orders chunked to at most 20% of equity notional,
+  integer quantities, rebalance band of 2% of equity.
+- Split guards anchored at 17:00 New York (the scoring split): a -1%
+  split stop and a +1.2% gain lock both flatten the book and halt
+  until the next split, truncating the left tail that MPPM punishes.
+- Final flatten ahead of the last split; poll cycle every 600 seconds.
+- Every order is tagged `mf1.<commit8>.<seq>` in `client_order_id`.
+
+## Run
+
+```bash
+CT_API_KEY=<agent key> RACE_COMMIT8=<first 8 of submitted commit> \
+  STATE_PATH=state/bot.json python3 main.py
+```
+
+Add `--once --dry-run` for a single read-only cycle that prints the
+orders it would place without sending any. The API key comes from the
+environment only and is never committed.
